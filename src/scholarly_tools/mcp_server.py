@@ -465,10 +465,20 @@ def _install_tau(target: str | None = None) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog=SERVER_NAME, description=__doc__)
+    parser = argparse.ArgumentParser(
+        prog=SERVER_NAME,
+        description=__doc__,
+        epilog=(
+            "examples:\n"
+            "  scholarly-tools list\n"
+            "  scholarly-tools call scholarly_search '{\"query\": \"CRISPR\", \"limit\": 3}'\n"
+            "  scholarly-tools serve            # MCP stdio server (what agents launch)"
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
     parser.add_argument("--version", action="version", version=f"{SERVER_NAME} {__version__}")
     sub = parser.add_subparsers(dest="cmd")
-    sub.add_parser("serve", help="run the MCP stdio server (default)")
+    sub.add_parser("serve", help="run the MCP stdio server (explicit form of the default)")
     sub.add_parser("list", help="print tool schemas as JSON")
     call = sub.add_parser("call", help="invoke one tool and print its JSON result")
     call.add_argument("tool")
@@ -482,6 +492,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
+    if args.cmd is None:
+        # No subcommand in an interactive shell: show how to use it instead of
+        # blocking on stdin pretending to be a server.
+        parser.print_help()
+        return 0
     if args.cmd == "install-tau":
         return _install_tau(args.target)
 

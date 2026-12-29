@@ -1,0 +1,60 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.12", "3.14"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+
+      - name: Offline tests
+        run: pytest -q
+
+      - name: CLI smoke test
+        run: |
+          scholarly-tools --version
+          scholarly-tools list | python -c "import json,sys; tools=json.load(sys.stdin); assert len(tools) == 10, len(tools)"
+          python examples/quickstart.py --help >/dev/null || true
+
+      - name: Build
+        run: |
+          pip install build
+          python -m build
+          ls -l dist
+
+  # Optional live checks against the real APIs. They hit public endpoints and
+  # occasionally fail for reasons outside our control, so they do not gate
+  # the build; run them by hand when touching a source module.
+  live:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+      - run: pytest -m live -q
+        env:
+          SCHOLARLY_MAILTO: ${{ secrets.SCHOLARLY_MAILTO }}

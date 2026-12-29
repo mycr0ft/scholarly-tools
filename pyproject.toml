@@ -8,15 +8,24 @@ version = "0.1.0"
 description = "Agent-agnostic scholarly search, full-text, and model-hub tools: one core library, an MCP stdio server, and a tau extension."
 readme = "README.md"
 requires-python = ">=3.10"
-license = { text = "MPL-2.0" }
-authors = [{ name = "Jon R. Fox" }]
+license = "MPL-2.0"
+license-files = ["LICENSE"]
+authors = [{ name = "Jon R. Fox", email = "jon.fox@drfox.com" }]
 keywords = ["agents", "mcp", "literature", "openalex", "semantic-scholar", "arxiv", "pubmed"]
 classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
     "Programming Language :: Python :: 3",
-    "License :: OSI Approved :: Mozilla Public License 2.0 (MPL 2.0)",
+    "Programming Language :: Python :: 3 :: Only",
     "Topic :: Scientific/Engineering",
 ]
 dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/mycr0ft/scholarly-tools"
+Repository = "https://github.com/mycr0ft/scholarly-tools"
+Issues = "https://github.com/mycr0ft/scholarly-tools/issues"
+Changelog = "https://github.com/mycr0ft/scholarly-tools/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]

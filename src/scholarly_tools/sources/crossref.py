@@ -55,6 +55,7 @@ def record(message: dict[str, Any]) -> dict[str, Any]:
     doi = normalize_doi(message.get("DOI"))
     return compact(
         source="crossref",
+        id=doi or message.get("DOI"),
         doi=doi,
         title=clean_text(first(message.get("title") or [])),
         abstract=clean_text(message.get("abstract")),
