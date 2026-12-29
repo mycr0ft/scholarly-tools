@@ -151,6 +151,18 @@ never echoed into results or provenance.
   the form `YYYY-MM-DD..YYYY-MM-DD` hits bioRxiv's own listing endpoint.
 - No telemetry of any kind.
 
+## Tests
+
+```bash
+poetry install -E dev
+poetry run pytest              # 33 offline tests, no network
+poetry run pytest -m live      # 11 live checks against the real APIs
+```
+
+The live suite asserts real behaviour, not just "did not raise": citation and
+reference directions must return disjoint sets of works, a public HF repo must
+resolve, a gated one must degrade to a note.
+
 ## Licence
 
 MPL-2.0. The upstream Feynman implementation is MIT; this is an independent
