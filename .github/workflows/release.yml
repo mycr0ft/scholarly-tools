@@ -1,0 +1,87 @@
+name: release
+
+# Publishes to PyPI through OIDC trusted publishing: no API token lives in this
+# repo. PyPI must have a pending/active trusted publisher configured for
+#   owner mycr0ft · repo scholarly-tools · workflow release.yml · environment pypi
+# (pypi.org -> Your projects -> Publishing). Until that exists, the upload step
+# fails at the OIDC exchange and nothing else does. See RELEASING.md.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/p/scholarly-tools
+    permissions:
+      id-token: write      # the OIDC token PyPI trades for a short-lived upload credential
+      contents: write      # gh release upload attaches the sdist/wheel to the release
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+
+      # never publish something that does not pass its own suite
+      - name: repository gates
+        run: |
+          uv venv .venv
+          uv pip install --python .venv/bin/python -e ".[dev]"
+          .venv/bin/python -m pytest -q
+
+      # only meaningful for a release: on workflow_dispatch GITHUB_REF_NAME is a
+      # branch name, so the comparison would always fail
+      - name: version must match the release tag
+        if: github.event_name == 'release'
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          pkg=$(grep -m1 '^version' pyproject.toml | cut -d'"' -f2)
+          init=$(grep -m1 '^__version__' src/scholarly_tools/__init__.py | cut -d'"' -f2)
+          echo "tag=$tag pyproject=$pkg __version__=$init"
+          [ "$tag" = "$pkg" ] || { echo "::error::tag $tag != pyproject $pkg"; exit 1; }
+          [ "$tag" = "$init" ] || { echo "::error::tag $tag != __version__ $init"; exit 1; }
+
+      - name: build sdist + wheel
+        run: uv build
+
+      # the wheel is the artifact users get; prove it is dependency-free, carries
+      # its licence and entry point, and actually runs from site-packages
+      - name: verify the built wheel
+        run: |
+          set -euo pipefail
+          uv venv /tmp/consumer
+          whl=$(ls dist/*.whl)
+          uv pip install --python /tmp/consumer/bin/python "$whl"
+          /tmp/consumer/bin/scholarly-tools --version
+          /tmp/consumer/bin/scholarly-tools list \
+            | /tmp/consumer/bin/python -c "import json,sys; t=json.load(sys.stdin); assert len(t)==10, len(t); print('tools:', len(t))"
+          cd /tmp
+          /tmp/consumer/bin/python - <<'PY'
+          import importlib.metadata as md
+          m = md.metadata("scholarly-tools")
+          rd = m.get_all("Requires-Dist") or []
+          assert not [r for r in rd if "extra ==" not in r], rd
+          assert m["License-Expression"] == "MPL-2.0", m["License-Expression"]
+          assert (md.version("scholarly-tools"))
+          print("METADATA ok:", md.version("scholarly-tools"), "no hard deps")
+          PY
+
+      - name: publish to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist/
+          print-hash: true
+
+      - name: attach the artifacts to the release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" dist/* --clobber
